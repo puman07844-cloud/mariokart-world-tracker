@@ -1,0 +1,1106 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<meta name="description" content="マリオカート ワールドの順位を記録して統計を出すツール。周回・道中コース、FFA/SQ/トリプルス/フォーマン/6v6、24p/12p、ラウンジ/野良/大会、キャラ・カスタム別に集計できます。" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='18' fill='%2317181c'/%3E%3Crect x='14' y='14' width='18' height='18' fill='%23fff'/%3E%3Crect x='50' y='14' width='18' height='18' fill='%23fff'/%3E%3Crect x='32' y='32' width='18' height='18' fill='%23fff'/%3E%3Crect x='68' y='32' width='18' height='18' fill='%23fff'/%3E%3Crect x='14' y='50' width='18' height='18' fill='%23e60012'/%3E%3Crect x='50' y='50' width='18' height='18' fill='%23e60012'/%3E%3C/svg%3E" />
+<title>マリオカートワールド順位管理ツール</title>
+<style>
+  :root{
+    color-scheme: light dark;
+    --bg:#ececf0; --surface:#ffffff; --surface-alt:#f4f4f7;
+    --text:#17181c; --dim:#5f6572; --border:#d8dae1;
+    --accent:#e60012; --on-accent:#ffffff;
+    --asphalt:#17181c; --on-asphalt:#f7f7f5;
+    --yellow:#b58900; --yellow-bg:#fff3c4;
+    --cyan:#0b7d92; --cyan-bg:#d9f3f8;
+    --good:#137333; --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#101114; --surface:#1d1f26; --surface-alt:#262933;
+      --text:#f2f2f0; --dim:#9aa0aa; --border:#343845;
+      --accent:#ff2e3e; --asphalt:#0b0c0f;
+      --yellow:#ffd400; --yellow-bg:#3a3205;
+      --cyan:#22c3d6; --cyan-bg:#08333d; --good:#4cc38a;
+    }
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",system-ui,-apple-system,"Segoe UI",sans-serif;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  button,select,summary,input:not([type="checkbox"],[type="radio"]){min-height:2.25rem;font:inherit;color:inherit}
+  button{cursor:pointer}
+  .num{font-variant-numeric:tabular-nums}
+  .checker{height:10px;opacity:.85;background-color:var(--surface);
+    background-image:linear-gradient(45deg,var(--text) 25%,transparent 25%),linear-gradient(-45deg,var(--text) 25%,transparent 25%),linear-gradient(45deg,transparent 75%,var(--text) 75%),linear-gradient(-45deg,transparent 75%,var(--text) 75%);
+    background-size:10px 10px;background-position:0 0,0 5px,5px -5px,-5px 0}
+  .wrap{max-width:880px;margin:0 auto;padding:20px 16px 48px}
+  header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:26px;font-weight:900;letter-spacing:-.02em;margin:0}
+  .sub{color:var(--dim);font-size:14px;margin:6px 0 0;font-weight:600}
+  .today{background:var(--asphalt);color:var(--on-asphalt);border-radius:var(--radius);padding:10px 14px;text-align:right;min-width:118px}
+  .today .t-label{font-size:11px;font-weight:800;opacity:.7}
+  .today .t-main{font-size:18px;font-weight:900}
+  .today .t-sub{font-size:12px;font-weight:700;opacity:.8}
+  nav.tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:var(--surface-alt);border:1px solid var(--border);border-radius:999px;padding:4px;margin:18px 0}
+  nav.tabs button{border:0;background:transparent;border-radius:999px;padding:10px 4px;font-weight:800;color:var(--dim);font-size:15px}
+  nav.tabs button[aria-selected="true"]{background:var(--asphalt);color:var(--on-asphalt)}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:18px;padding:16px;margin:0 0 14px}
+  .card h2{font-size:15px;font-weight:900;margin:0 0 10px}
+  .banner{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1.5px dashed var(--border);background:var(--surface);border-radius:18px;padding:14px 16px;margin:0 0 14px;flex-wrap:wrap}
+  .banner.live{border-style:solid;border-color:var(--accent)}
+  .banner p{margin:0;font-weight:800;color:var(--dim);font-size:14px;line-height:1.5}
+  .banner.live p{color:var(--text)}
+  .btn{border:1px solid var(--border);background:var(--surface-alt);border-radius:999px;padding:9px 18px;font-weight:800;font-size:14px}
+  .btn.dark{background:var(--asphalt);color:var(--on-asphalt);border-color:var(--asphalt)}
+  .btn.accent{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  .btn.danger{color:var(--accent);background:transparent}
+  .btn:disabled{opacity:.45;cursor:default}
+  .field{margin:0 0 16px}
+  .field:last-child{margin-bottom:0}
+  .flabel{display:block;font-size:13px;font-weight:900;color:var(--dim);margin:0 0 8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1.5px solid var(--border);background:var(--surface);border-radius:999px;padding:8px 16px;font-weight:800;font-size:15px;color:var(--dim)}
+  .chip[aria-pressed="true"]{background:var(--asphalt);color:var(--on-asphalt);border-color:var(--asphalt)}
+  .chip.small{padding:6px 12px;font-size:13px}
+  .typegrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .typebtn{border:1.5px solid var(--border);background:var(--surface);border-radius:14px;padding:12px;text-align:left}
+  .typebtn .tb-t{display:block;font-size:16px;font-weight:900}
+  .typebtn .tb-s{display:block;font-size:12px;font-weight:700;color:var(--dim);margin-top:2px}
+  .typebtn[aria-pressed="true"]{border-color:var(--accent);background:var(--surface-alt)}
+  .slots{display:flex;align-items:stretch;gap:8px;margin:12px 0 4px}
+  .slot{flex:1;border:1.5px solid var(--border);background:var(--surface-alt);border-radius:12px;padding:9px 12px;text-align:left;min-width:0}
+  .slot .s-label{display:block;font-size:11px;font-weight:900;color:var(--dim)}
+  .slot .s-val{display:block;font-size:15px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .slot.active{border-color:var(--accent)}
+  .slot .s-val.empty{color:var(--dim);font-weight:700}
+  .arrow{align-self:center;font-weight:900;color:var(--dim)}
+  input[type="text"],input[type="search"],input[type="number"],input[type="datetime-local"],select,textarea{
+    width:100%;border:1.5px solid var(--border);background:var(--surface);border-radius:12px;padding:10px 12px;font-size:16px}
+  textarea{font:inherit;resize:vertical}
+  .cup{margin:14px 0 0}
+  .cup h3{font-size:12px;font-weight:900;color:var(--dim);margin:0 0 7px}
+  .course-chip{border:1.5px solid var(--border);background:var(--surface-alt);border-radius:999px;padding:7px 13px;font-weight:700;font-size:14px}
+  .course-chip.sel{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:900}
+  .places{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+  @media (min-width:640px){.places{grid-template-columns:repeat(8,1fr)}}
+  .place{border:1.5px solid var(--border);background:var(--surface-alt);border-radius:12px;padding:10px 0;font-weight:900;font-size:17px}
+  .place small{display:block;font-size:10px;font-weight:800;color:var(--dim)}
+  .place[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+  .place[aria-pressed="true"] small{color:var(--on-accent);opacity:.85}
+  .place.p1[aria-pressed="true"]{background:var(--yellow-bg);border-color:var(--yellow);color:var(--text)}
+  .place.p1[aria-pressed="true"] small{color:var(--yellow)}
+  .grid2{display:grid;grid-template-columns:1fr;gap:14px}
+  @media (min-width:640px){.grid2{grid-template-columns:1fr 1fr}}
+  .submit{width:100%;border:0;background:var(--accent);color:var(--on-accent);border-radius:16px;padding:16px;font-size:17px;font-weight:900}
+  .submit:disabled{opacity:.4}
+  .hint{font-size:13px;color:var(--dim);font-weight:700;margin:10px 2px 0;line-height:1.6}
+  .race-row{display:flex;gap:12px;align-items:center;width:100%;text-align:left;border:0;border-bottom:1px solid var(--border);background:transparent;padding:11px 2px}
+  .race-row:last-child{border-bottom:0}
+  .rank-badge{flex:0 0 auto;width:52px;height:52px;border-radius:14px;background:var(--surface-alt);display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:19px;line-height:1}
+  .rank-badge small{font-size:10px;color:var(--dim);margin-top:2px}
+  .rank-badge.r1{background:var(--yellow-bg);color:var(--yellow)}
+  .rank-badge.r1 small{color:var(--yellow)}
+  .rank-badge.rtop{background:var(--cyan-bg);color:var(--cyan)}
+  .rank-badge.rtop small{color:var(--cyan)}
+  .race-main{flex:1;min-width:0}
+  .race-course{font-weight:900;font-size:15px;overflow-wrap:anywhere}
+  .race-meta{font-size:12px;color:var(--dim);font-weight:700;margin-top:2px;line-height:1.5}
+  .race-pt{flex:0 0 auto;text-align:right;font-weight:900}
+  .race-pt small{display:block;font-size:11px;color:var(--dim);font-weight:800}
+  .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+  @media (min-width:640px){.filters{grid-template-columns:repeat(4,1fr)}}
+  .filters select{font-size:14px;padding:8px 10px}
+  .statgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+  @media (min-width:640px){.statgrid{grid-template-columns:repeat(4,1fr)}}
+  .stat{background:var(--surface-alt);border-radius:14px;padding:12px}
+  .stat .st-label{font-size:12px;font-weight:900;color:var(--dim)}
+  .stat .st-val{font-size:24px;font-weight:900;margin-top:2px}
+  .dist-row{display:grid;grid-template-columns:44px 1fr 64px;align-items:center;gap:10px;padding:3px 0;font-size:13px;font-weight:800}
+  .dist-bar{height:14px;background:var(--surface-alt);border-radius:7px;overflow:hidden}
+  .dist-fill{height:100%;background:var(--cyan);border-radius:7px;min-width:0}
+  .dist-fill.first{background:var(--yellow)}
+  .dist-fill.top{background:var(--accent)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{color:var(--dim);font-size:11px;font-weight:900;text-align:left;padding:6px 6px 6px 0;border-bottom:1px solid var(--border)}
+  td{padding:7px 6px 7px 0;border-bottom:1px solid var(--border);font-weight:700;vertical-align:top}
+  tr:last-child td{border-bottom:0}
+  .r{text-align:right}
+  details.breakdown{border-top:1px solid var(--border);padding:4px 0}
+  details.breakdown:first-of-type{border-top:0}
+  details.breakdown summary{font-weight:900;font-size:15px;padding:10px 0;cursor:pointer}
+  .empty{text-align:center;padding:28px 12px;color:var(--dim)}
+  .empty .e-t{font-weight:900;color:var(--text);font-size:16px;margin:0 0 6px}
+  .empty p{margin:0;font-weight:700;font-size:14px;line-height:1.6}
+  .bestworst{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+  @media (min-width:640px){.bestworst{grid-template-columns:1fr 1fr}}
+  .bw{border-radius:14px;padding:12px;font-weight:800;font-size:14px;line-height:1.6}
+  .bw.good{background:var(--yellow-bg)} .bw.bad{background:var(--cyan-bg)}
+  .bw .bw-t{font-size:12px;font-weight:900}
+  .bw.good .bw-t{color:var(--yellow)} .bw.bad .bw-t{color:var(--cyan)}
+  .session-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start}
+  .session-title{font-weight:900;font-size:16px}
+  .tag{display:inline-block;border-radius:999px;padding:2px 10px;font-size:11px;font-weight:900;background:var(--accent);color:var(--on-accent);vertical-align:2px;margin-left:6px}
+  .tag.done{background:var(--surface-alt);color:var(--dim)}
+  .progress{height:10px;background:var(--surface-alt);border-radius:5px;overflow:hidden;margin:10px 0}
+  .progress>div{height:100%;background:var(--accent)}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .modal-back{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+  @media (min-width:640px){.modal-back{align-items:center;padding:20px}}
+  .modal{background:var(--surface);width:100%;max-width:560px;max-height:92dvh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(20px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  @media (min-width:640px){.modal{border-radius:20px}}
+  .modal h2{margin:0 0 16px;font-size:18px;font-weight:900}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));background:var(--asphalt);color:var(--on-asphalt);border-radius:999px;padding:12px 22px;font-weight:900;font-size:14px;z-index:60;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:92vw;text-align:center}
+  .trend{width:100%;height:auto;display:block}
+  .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  footer{color:var(--dim);font-size:12px;font-weight:700;line-height:1.7;margin-top:26px;text-align:center}
+</style>
+</head>
+<body>
+<div class="checker" aria-hidden="true"></div>
+<main class="wrap" id="app"></main>
+<div id="modal-root"></div>
+<div id="toast-root" aria-live="polite"></div>
+<script>
+"use strict";
+/* ===== 候補リスト（マリオカート ワールド） ===== */
+var COURSE_GROUPS = [
+  {cup:"キノコカップ", courses:["マリオブラザーズサーキット","トロフィーシティ","シュポポコースター","DKうちゅうセンター"]},
+  {cup:"フラワーカップ", courses:["サンサンさばく","ヘイホーカーニバル","ワリオスタジアム","キラーシップ"]},
+  {cup:"スターカップ", courses:["DKスノーマウンテン","ロゼッタてんもんだい","アイスビルディング","ワリオシップ"]},
+  {cup:"こうらカップ", courses:["ノコノコビーチ","リバーサイドサファリ","ピーチスタジアム"]},
+  {cup:"バナナカップ", courses:["ピーチビーチ","ソルティータウン","ディノディノジャングル","ハテナしんでん"]},
+  {cup:"このはカップ", courses:["プクプクフォールズ","ショーニューロード","おばけシネマ","ホネホネツイスター"]},
+  {cup:"サンダーカップ", courses:["モーモーカントリー","チョコマウンテン","キノピオファクトリー","クッパキャッスル"]},
+  {cup:"スペシャルカップ", courses:["どんぐりツリーハウス","マリオサーキット","レインボーロード"]},
+  {cup:"追加コース", courses:["SFC マリオサーキット1","SFC マリオサーキット2","SFC マリオサーキット3","SFC おばけぬま1","SFC おばけぬま2","SFC おばけぬま3","SFC チョコレーとう1","SFC チョコレーとう2","SFC バニラレイク1","SFC ノコノコビーチ1","マリオブラザーズサーキット2","サンサンさばく2","ヘイホーカーニバル2","ワリオスタジアム2","キラーシップ2","DKスノーマウンテン2","ノコノコビーチ2","ソルティータウン2"]}
+];
+var ALL_COURSES = COURSE_GROUPS.reduce(function(a,g){return a.concat(g.courses);},[]);
+var CHARACTERS = ["マリオ","ルイージ","ピーチ","デイジー","ロゼッタ","ポリーン","キノピオ","キノピコ","ヨッシー","キャサリン","ノコノコ","ヘイホー","ワリオ","ワルイージ","ドンキーコング","クッパ","クッパJr.","テレサ","キングテレサ","ジュゲム","ベビィマリオ","ベビィルイージ","ベビィピーチ","ベビィデイジー","ベビィロゼッタ","ウシ","クリボー","ハナチャン","カロン","パックンフラワー","プクプク","チョロプー","ペンギン","ユキダルマ","ガボン","トッテン","サンボ","モンテ","イルカ","ピーポー","バサバサ","ポイハナ","チャージン・チャック","パタテンテン","ハンマーブロス"];
+var VEHICLES = ["スタンダードカート","リボンクラシカル","タートルバギー","ラリーカート","コゲッソー","ビッグブル","ファイアチャージャー","ロイヤルターボ","パタテンテン","ケロケロード","Bダッシュ","マッハクイーン","スーパーカーペット","キラーヘッド","ホットラリー","ラリーゲイター","ローブスター","スターモービル","ムービースター","サファリカーゴ","トイダンプ","H2O","ファイアモービル","バウザーバギー","スタンダードバイク","カラフルスクーター","ラリーバイク","マッハレーサー","ドカンバイク","レディオライド","Wチョッパー","こいのぼり","ドルフィンキック","FCロボットバイク","イグニッション","スチームバイク","スケルトン","ドッシーウェーブ","ベルトライク"];
+var FORMATS = ["FFA","SQ","タッグ","トリプルス","フォーマン","6v6","その他"];
+var FORMAT_LABELS = {"FFA":"FFA","SQ":"SQ","タッグ":"タッグ 2v2","トリプルス":"トリプルス 3v3","フォーマン":"フォーマン 4v4","6v6":"6v6","その他":"その他"};
+var VENUES = ["ラウンジ","野良","大会","その他"];
+var POINTS_24 = [15,12,10,9,9,8,8,7,7,6,6,6,5,5,5,4,4,4,3,3,3,2,2,1];
+var POINTS_12 = [15,12,10,9,8,7,6,5,4,3,2,1];
+function pointsFor(placement, playerCount){
+  var t = playerCount === 24 ? POINTS_24 : POINTS_12;
+  return t[placement-1] || 0;
+}
+
+/* ===== 保存（このブラウザの localStorage） ===== */
+var STORE_KEY = "mkw-placement-tracker-v1";
+var memoryFallback = null;
+function loadState(){
+  try{
+    var raw = window.localStorage.getItem(STORE_KEY);
+    if(raw){ var s = JSON.parse(raw); if(s && Array.isArray(s.races)) return normalize(s); }
+  }catch(e){ if(memoryFallback) return memoryFallback; }
+  return normalize(null);
+}
+function normalize(s){
+  s = s || {};
+  return {
+    races: Array.isArray(s.races) ? s.races : [],
+    sessions: Array.isArray(s.sessions) ? s.sessions : [],
+    currentSessionId: s.currentSessionId || null,
+    defaults: Object.assign({playerCount:24, venue:"ラウンジ", format:"FFA", character:"", custom:""}, s.defaults || {})
+  };
+}
+var state = loadState();
+function save(){
+  memoryFallback = state;
+  try{ window.localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+/* ===== 画面状態 ===== */
+var ui = {
+  tab: "record",
+  courseType: "lap",
+  course: "",
+  startCourse: "",
+  activeSlot: "course",
+  courseQuery: "",
+  placement: null,
+  memo: "",
+  statsPeriod: "all",
+  statsFormat: "all", statsVenue: "all", statsPlayers: "all", statsType: "all",
+  histType: "all", histFormat: "all", histVenue: "all",
+  editingId: null,
+  editingSessionId: null,
+  newSessionTitle: "",
+  newSessionTarget: 12
+};
+
+/* ===== ユーティリティ ===== */
+function esc(v){
+  return String(v == null ? "" : v).replace(/[&<>"']/g, function(c){
+    return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+  });
+}
+function courseLabel(r){
+  return r.courseType === "route" ? (r.startCourse + " → " + r.course) : r.course;
+}
+function racePoints(r){ return pointsFor(r.placement, r.playerCount); }
+function fmtAvg(v){ return v.toFixed(2); }
+function fmtPct(rate){ return Math.round(rate*100) + "%"; }
+function fmtDateTime(ts){
+  return new Date(ts).toLocaleString("ja-JP",{month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"});
+}
+function fmtDate(ts){
+  return new Date(ts).toLocaleDateString("ja-JP",{year:"numeric",month:"numeric",day:"numeric",weekday:"short"});
+}
+function summarize(races){
+  var n = races.length;
+  if(!n) return {count:0,avgPlacement:0,avgPoints:0,totalPoints:0,firstRate:0,top3Rate:0,top6Rate:0,top12Rate:0,best:null,worst:null};
+  var sp = 0, tp = 0;
+  races.forEach(function(r){ sp += r.placement; tp += racePoints(r); });
+  function rate(max){ return races.filter(function(r){return r.placement<=max;}).length / n; }
+  return {
+    count:n, avgPlacement:sp/n, avgPoints:tp/n, totalPoints:tp,
+    firstRate:rate(1), top3Rate:rate(3), top6Rate:rate(6), top12Rate:rate(12),
+    best:Math.min.apply(null, races.map(function(r){return r.placement;})),
+    worst:Math.max.apply(null, races.map(function(r){return r.placement;}))
+  };
+}
+function groupBy(races, keyFn){
+  var map = {};
+  races.forEach(function(r){
+    var k = keyFn(r);
+    if(!k) return;
+    (map[k] = map[k] || []).push(r);
+  });
+  return Object.keys(map).map(function(k){ return {key:k, summary:summarize(map[k])}; })
+    .sort(function(a,b){ return b.summary.count - a.summary.count || a.summary.avgPlacement - b.summary.avgPlacement; });
+}
+function sortedRaces(){ return state.races.slice().sort(function(a,b){ return b.ts - a.ts; }); }
+function currentSession(){
+  return state.sessions.filter(function(s){ return s.id === state.currentSessionId && !s.endedAt; })[0] || null;
+}
+function sessionRaces(id){
+  return state.races.filter(function(r){ return r.sessionId === id; }).sort(function(a,b){ return a.ts - b.ts; });
+}
+function toast(msg){
+  var root = document.getElementById("toast-root");
+  root.innerHTML = '<div class="toast" role="status">' + esc(msg) + "</div>";
+  window.clearTimeout(toast._t);
+  toast._t = window.setTimeout(function(){ root.innerHTML = ""; }, 2600);
+}
+function usedValues(pick, base){
+  var seen = {}, out = [];
+  sortedRaces().forEach(function(r){
+    var v = pick(r);
+    if(v && !seen[v]){ seen[v] = 1; out.push(v); }
+  });
+  base.forEach(function(v){ if(!seen[v]){ seen[v] = 1; out.push(v); } });
+  return out;
+}
+
+/* ===== 共通パーツ ===== */
+function chipRow(items, current, action){
+  return '<div class="chips">' + items.map(function(it){
+    var val = typeof it === "string" ? it : it.value;
+    var label = typeof it === "string" ? it : it.label;
+    return '<button type="button" class="chip" data-action="' + action + '" data-value="' + esc(val) + '" aria-pressed="' + (String(current) === String(val)) + '">' + esc(label) + "</button>";
+  }).join("") + "</div>";
+}
+function conditionsHtml(prefix){
+  var d = state.defaults;
+  return ''
+    + '<div class="field"><span class="flabel">人数</span>'
+    + chipRow([{value:24,label:"24p"},{value:12,label:"12p"}], d.playerCount, prefix + "-players") + "</div>"
+    + '<div class="field"><span class="flabel">場所</span>'
+    + chipRow(VENUES, d.venue, prefix + "-venue") + "</div>"
+    + '<div class="field"><span class="flabel">形式</span>'
+    + chipRow(FORMATS.map(function(f){ return {value:f, label:FORMAT_LABELS[f]}; }), d.format, prefix + "-format") + "</div>";
+}
+function raceRowHtml(r, rankInSession){
+  var badgeCls = r.placement === 1 ? " r1" : (r.placement <= 6 ? " rtop" : "");
+  var meta = [fmtDateTime(r.ts), r.venue, FORMAT_LABELS[r.format] || r.format, r.playerCount + "p",
+    r.courseType === "route" ? "道中" : "周回"];
+  if(rankInSession) meta.unshift("第" + rankInSession + "レース");
+  if(r.character) meta.push(r.character);
+  if(r.custom) meta.push(r.custom);
+  if(r.memo) meta.push(r.memo);
+  return '<button type="button" class="race-row" data-action="edit-race" data-id="' + esc(r.id) + '">'
+    + '<span class="rank-badge num' + badgeCls + '">' + r.placement + "<small>位</small></span>"
+    + '<span class="race-main"><span class="race-course">' + esc(courseLabel(r)) + "</span>"
+    + '<span class="race-meta" style="display:block">' + esc(meta.join(" ・ ")) + "</span></span>"
+    + '<span class="race-pt num">' + racePoints(r) + "<small>pt</small></span></button>";
+}
+function headerHtml(){
+  var now = new Date();
+  var today = state.races.filter(function(r){
+    var d = new Date(r.ts);
+    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  });
+  var s = summarize(today);
+  var sub = state.races.length === 0
+    ? "まだ記録がありません。最初のレースを記録しましょう。"
+    : "全" + state.races.length + "レース記録済み";
+  var todayHtml = today.length
+    ? '<div class="t-main num">' + today.length + 'レース</div><div class="t-sub num">平均 ' + fmtAvg(s.avgPlacement) + "位 ・ " + s.totalPoints + "pt</div>"
+    : '<div class="t-main">0レース</div><div class="t-sub">今日はまだ未記録</div>';
+  var tabs = [["record","記録"],["stats","統計"],["history","履歴"],["sessions","セット"]];
+  return '<header class="top"><div><h1>順位記録</h1><p class="sub">' + esc(sub) + "</p></div>"
+    + '<div class="today"><div class="t-label">今日</div>' + todayHtml + "</div></header>"
+    + '<nav class="tabs" role="tablist">' + tabs.map(function(t){
+        return '<button type="button" role="tab" data-action="tab" data-value="' + t[0] + '" aria-selected="' + (ui.tab === t[0]) + '">' + t[1] + "</button>";
+      }).join("") + "</nav>";
+}
+
+/* ===== 記録タブ ===== */
+function coursePickerHtml(){
+  var q = ui.courseQuery.trim();
+  var recent = [];
+  var seen = {};
+  sortedRaces().forEach(function(r){
+    [r.course, r.startCourse].forEach(function(c){
+      if(c && !seen[c] && recent.length < 8){ seen[c] = 1; recent.push(c); }
+    });
+  });
+  function chip(c){
+    var sel = ui.courseType === "route"
+      ? (c === ui.course || c === ui.startCourse)
+      : c === ui.course;
+    return '<button type="button" class="course-chip' + (sel ? " sel" : "") + '" data-action="pick-course" data-value="' + esc(c) + '">' + esc(c) + "</button>";
+  }
+  var html = "";
+  if(ui.courseType === "route"){
+    html += '<div class="slots">'
+      + '<button type="button" class="slot' + (ui.activeSlot === "start" ? " active" : "") + '" data-action="slot" data-value="start"><span class="s-label">スタート</span><span class="s-val' + (ui.startCourse ? "" : " empty") + '">' + esc(ui.startCourse || "選んでください") + "</span></button>"
+      + '<span class="arrow" aria-hidden="true">→</span>'
+      + '<button type="button" class="slot' + (ui.activeSlot === "course" ? " active" : "") + '" data-action="slot" data-value="course"><span class="s-label">ゴール</span><span class="s-val' + (ui.course ? "" : " empty") + '">' + esc(ui.course || "選んでください") + "</span></button>"
+      + "</div>";
+  } else if(ui.course){
+    html += '<div class="slots"><div class="slot active" style="cursor:default"><span class="s-label">コース</span><span class="s-val">' + esc(ui.course) + "</span></div></div>";
+  }
+  html += '<div class="field" style="margin-top:12px"><label class="flabel" for="course-search">コースを検索</label>'
+    + '<input type="search" id="course-search" data-input="course-query" placeholder="例: レインボー" value="' + esc(ui.courseQuery) + '" autocomplete="off"></div>';
+  if(recent.length && !q){
+    html += '<div class="cup"><h3>最近走ったコース</h3><div class="chips">' + recent.map(chip).join("") + "</div></div>";
+  }
+  var any = false;
+  COURSE_GROUPS.forEach(function(g){
+    var list = g.courses.filter(function(c){ return !q || c.indexOf(q) !== -1; });
+    if(!list.length) return;
+    any = true;
+    html += '<div class="cup"><h3>' + esc(g.cup) + '</h3><div class="chips">' + list.map(chip).join("") + "</div></div>";
+  });
+  if(!any) html += '<p class="hint">候補にありません。下の欄に直接入力できます。</p>';
+  html += '<div class="field" style="margin-top:16px"><label class="flabel" for="course-free">候補にないコース名を入力</label>'
+    + '<input type="text" id="course-free" data-input="course-free" placeholder="コース名を入力して Enter" autocomplete="off"></div>';
+  return html;
+}
+function recordHtml(){
+  var d = state.defaults;
+  var sess = currentSession();
+  var html = "";
+  if(sess){
+    var sr = sessionRaces(sess.id);
+    var ss = summarize(sr);
+    html += '<div class="banner live"><p>セット進行中：' + esc(sess.title || "無題のセット")
+      + '（<span class="num">' + sr.length + " / " + sess.target + "</span>レース"
+      + (sr.length ? ' ・ 合計 <span class="num">' + ss.totalPoints + "pt</span>" : "") + "）</p>"
+      + '<button type="button" class="btn dark" data-action="end-session">セット終了</button></div>';
+  } else {
+    html += '<div class="banner"><p>模擬の12レースをまとめて集計するならセットを開始</p>'
+      + '<button type="button" class="btn dark" data-action="quick-start-session">セット開始</button></div>';
+  }
+  html += '<section class="card">' + conditionsHtml("cond") + "</section>";
+  html += '<section class="card"><div class="field"><span class="flabel">コース種別</span><div class="typegrid">'
+    + '<button type="button" class="typebtn" data-action="course-type" data-value="lap" aria-pressed="' + (ui.courseType === "lap") + '"><span class="tb-t">周回コース</span><span class="tb-s">同じコースを3周</span></button>'
+    + '<button type="button" class="typebtn" data-action="course-type" data-value="route" aria-pressed="' + (ui.courseType === "route") + '"><span class="tb-t">道中コース</span><span class="tb-s">コース間を移動してゴール</span></button>'
+    + "</div>" + coursePickerHtml() + "</div></section>";
+  var places = "";
+  for(var i = 1; i <= d.playerCount; i++){
+    places += '<button type="button" class="place num' + (i === 1 ? " p1" : "") + '" data-action="placement" data-value="' + i + '" aria-pressed="' + (ui.placement === i) + '">' + i + "<small>" + pointsFor(i, d.playerCount) + "pt</small></button>";
+  }
+  html += '<section class="card"><div class="field"><span class="flabel">順位</span><div class="places">' + places + "</div></div></section>";
+  var charOptions = usedValues(function(r){ return r.character; }, CHARACTERS)
+    .map(function(c){ return '<option value="' + esc(c) + '">'; }).join("");
+  var customOptions = usedValues(function(r){ return r.custom; }, VEHICLES)
+    .map(function(c){ return '<option value="' + esc(c) + '">'; }).join("");
+  html += '<section class="card"><div class="grid2">'
+    + '<div class="field"><label class="flabel" for="in-character">キャラ</label>'
+    + '<input type="text" id="in-character" data-input="character" list="dl-characters" placeholder="例: ヨッシー" value="' + esc(d.character) + '" autocomplete="off">'
+    + '<datalist id="dl-characters">' + charOptions + "</datalist></div>"
+    + '<div class="field"><label class="flabel" for="in-custom">カスタム（マシン）</label>'
+    + '<input type="text" id="in-custom" data-input="custom" list="dl-customs" placeholder="例: スタンダードカート" value="' + esc(d.custom) + '" autocomplete="off">'
+    + '<datalist id="dl-customs">' + customOptions + "</datalist></div></div>"
+    + '<div class="field" style="margin-top:14px"><label class="flabel" for="in-memo">メモ（任意）</label>'
+    + '<input type="text" id="in-memo" data-input="memo" placeholder="例: 最終ラップで青甲羅" value="' + esc(ui.memo) + '" autocomplete="off"></div>'
+    + "</section>";
+  var ready = ui.placement != null && ui.course && (ui.courseType === "lap" || ui.startCourse);
+  var missing = [];
+  if(ui.courseType === "route" && !ui.startCourse) missing.push("スタートコース");
+  if(!ui.course) missing.push(ui.courseType === "route" ? "ゴールコース" : "コース");
+  if(ui.placement == null) missing.push("順位");
+  html += '<button type="button" class="submit" data-action="submit-race"' + (ready ? "" : " disabled") + ">このレースを記録する</button>";
+  if(!ready) html += '<p class="hint" style="text-align:center">' + esc(missing.join("・")) + "を選ぶと記録できます。条件・キャラ・カスタムは次の入力に引き継がれます。</p>";
+  var recentRaces = sortedRaces().slice(0, 5);
+  if(recentRaces.length){
+    html += '<section class="card" style="margin-top:18px"><h2>直近の記録</h2>'
+      + recentRaces.map(function(r){ return raceRowHtml(r); }).join("") + "</section>";
+  }
+  return html;
+}
+
+/* ===== 統計タブ ===== */
+function filterByPeriod(races, period){
+  if(period === "all") return races;
+  var now = new Date();
+  var from;
+  if(period === "today") from = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  else from = now.getTime() - (period === "7d" ? 7 : 30) * 24 * 60 * 60 * 1000;
+  return races.filter(function(r){ return r.ts >= from; });
+}
+function groupTableHtml(groups){
+  if(!groups.length) return '<p class="hint">該当する記録がありません。</p>';
+  var rows = groups.map(function(g){
+    var s = g.summary;
+    return "<tr><td>" + esc(g.key) + '</td><td class="r num">' + s.count + '</td><td class="r num">' + fmtAvg(s.avgPlacement)
+      + '</td><td class="r num">' + fmtAvg(s.avgPoints) + '</td><td class="r num">' + fmtPct(s.firstRate)
+      + '</td><td class="r num">' + fmtPct(s.top6Rate) + "</td></tr>";
+  }).join("");
+  return "<table><thead><tr><th>名前</th><th class=\"r\">回数</th><th class=\"r\">平均順位</th><th class=\"r\">平均pt</th><th class=\"r\">1位率</th><th class=\"r\">6位以内</th></tr></thead><tbody>" + rows + "</tbody></table>";
+}
+function breakdownHtml(title, groups, open){
+  return '<details class="breakdown"' + (open ? " open" : "") + "><summary>" + esc(title) + "（" + groups.length + "）</summary>"
+    + groupTableHtml(groups) + "</details>";
+}
+function trendSvg(races){
+  var list = races.slice().sort(function(a,b){ return a.ts - b.ts; }).slice(-60);
+  if(list.length < 2) return "";
+  var W = 640, H = 180, padL = 34, padR = 10, padT = 12, padB = 22;
+  var maxP = Math.max.apply(null, list.map(function(r){ return r.playerCount; }));
+  function x(i){ return padL + (W - padL - padR) * (list.length === 1 ? 0 : i / (list.length - 1)); }
+  function y(p){ return padT + (H - padT - padB) * (p - 1) / Math.max(1, maxP - 1); }
+  var pts = list.map(function(r,i){ return x(i).toFixed(1) + "," + y(r.placement).toFixed(1); }).join(" ");
+  var dots = list.map(function(r,i){
+    return '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(r.placement).toFixed(1) + '" r="3" fill="var(--accent)"><title>'
+      + esc(courseLabel(r) + " " + r.placement + "位") + "</title></circle>";
+  }).join("");
+  var grid = [1, 6, 12, 24].filter(function(p){ return p <= maxP; }).map(function(p){
+    return '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(p) + '" y2="' + y(p) + '" stroke="var(--border)" stroke-width="1"/>'
+      + '<text x="' + (padL - 6) + '" y="' + (y(p) + 4) + '" text-anchor="end" font-size="11" font-weight="700" fill="var(--dim)">' + p + "位</text>";
+  }).join("");
+  var avg = summarize(list).avgPlacement;
+  return '<svg class="trend" viewBox="0 0 ' + W + " " + H + '" role="img" aria-label="順位の推移グラフ">'
+    + grid
+    + '<line x1="' + padL + '" x2="' + (W - padR) + '" y1="' + y(avg) + '" y2="' + y(avg) + '" stroke="var(--cyan)" stroke-width="1.5" stroke-dasharray="5 4"/>'
+    + '<polyline points="' + pts + '" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>'
+    + dots + "</svg>"
+    + '<p class="hint">直近' + list.length + 'レース。破線は平均順位（<span class="num">' + fmtAvg(avg) + "位</span>）。</p>";
+}
+function statsHtml(){
+  if(!state.races.length){
+    return '<section class="card"><div class="empty"><p class="e-t">まだ記録がありません</p><p>レースを記録すると、ここに統計が出ます。</p></div></section>';
+  }
+  var races = filterByPeriod(state.races, ui.statsPeriod).filter(function(r){
+    return (ui.statsFormat === "all" || r.format === ui.statsFormat)
+      && (ui.statsVenue === "all" || r.venue === ui.statsVenue)
+      && (ui.statsPlayers === "all" || String(r.playerCount) === ui.statsPlayers)
+      && (ui.statsType === "all" || r.courseType === ui.statsType);
+  });
+  var s = summarize(races);
+  var html = '<section class="card"><div class="field"><span class="flabel">期間</span>'
+    + chipRow([{value:"today",label:"今日"},{value:"7d",label:"直近7日"},{value:"30d",label:"直近30日"},{value:"all",label:"全期間"}], ui.statsPeriod, "stats-period")
+    + '</div><div class="filters" style="margin:14px 0 0">'
+    + '<select data-change="stats-format" aria-label="形式で絞り込み"><option value="all">形式：すべて</option>'
+    + FORMATS.map(function(f){ return '<option value="' + esc(f) + '"' + (ui.statsFormat === f ? " selected" : "") + ">" + esc(FORMAT_LABELS[f]) + "</option>"; }).join("") + "</select>"
+    + '<select data-change="stats-venue" aria-label="場所で絞り込み"><option value="all">場所：すべて</option>'
+    + VENUES.map(function(v){ return '<option value="' + esc(v) + '"' + (ui.statsVenue === v ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("") + "</select>"
+    + '<select data-change="stats-players" aria-label="人数で絞り込み"><option value="all">人数：すべて</option>'
+    + '<option value="24"' + (ui.statsPlayers === "24" ? " selected" : "") + '>24p</option>'
+    + '<option value="12"' + (ui.statsPlayers === "12" ? " selected" : "") + ">12p</option></select>"
+    + '<select data-change="stats-type" aria-label="コース種別で絞り込み">'
+    + '<option value="all"' + (ui.statsType === "all" ? " selected" : "") + '>周回／道中：すべて</option>'
+    + '<option value="lap"' + (ui.statsType === "lap" ? " selected" : "") + ">周回のみ</option>"
+    + '<option value="route"' + (ui.statsType === "route" ? " selected" : "") + ">道中のみ</option></select>"
+    + "</div></section>";
+  if(!races.length){
+    return html + '<section class="card"><div class="empty"><p class="e-t">この条件の記録がありません</p><p>期間や絞り込みを変えてみてください。</p></div></section>';
+  }
+  var cards = [
+    ["レース数", s.count], ["平均順位", fmtAvg(s.avgPlacement) + "位"],
+    ["平均ポイント", fmtAvg(s.avgPoints) + "pt"], ["合計ポイント", s.totalPoints + "pt"],
+    ["1位率", fmtPct(s.firstRate)], ["3位以内", fmtPct(s.top3Rate)],
+    ["6位以内", fmtPct(s.top6Rate)], ["12位以内", fmtPct(s.top12Rate)]
+  ];
+  html += '<section class="card"><div class="statgrid">' + cards.map(function(c){
+    return '<div class="stat"><div class="st-label">' + esc(c[0]) + '</div><div class="st-val num">' + esc(c[1]) + "</div></div>";
+  }).join("") + "</div>";
+  var courseGroups = groupBy(races, function(r){ return r.course; }).filter(function(g){ return g.summary.count >= 3; });
+  if(courseGroups.length){
+    var byAvg = courseGroups.slice().sort(function(a,b){ return a.summary.avgPlacement - b.summary.avgPlacement; });
+    var best = byAvg[0], worst = byAvg[byAvg.length - 1];
+    html += '<div class="bestworst">'
+      + '<div class="bw good"><div class="bw-t">得意コース（3回以上）</div>' + esc(best.key) + ' ・ 平均 <span class="num">' + fmtAvg(best.summary.avgPlacement) + "位</span>（" + best.summary.count + "回）</div>"
+      + '<div class="bw bad"><div class="bw-t">苦手コース（3回以上）</div>' + esc(worst.key) + ' ・ 平均 <span class="num">' + fmtAvg(worst.summary.avgPlacement) + "位</span>（" + worst.summary.count + "回）</div>"
+      + "</div>";
+  }
+  html += "</section>";
+  var maxPlace = Math.max.apply(null, races.map(function(r){ return r.playerCount; }));
+  var counts = {};
+  races.forEach(function(r){ counts[r.placement] = (counts[r.placement] || 0) + 1; });
+  var maxCount = Math.max.apply(null, Object.keys(counts).map(function(k){ return counts[k]; }));
+  var dist = "";
+  for(var p = 1; p <= maxPlace; p++){
+    var c = counts[p] || 0;
+    var cls = p === 1 ? " first" : (p <= 6 ? " top" : "");
+    dist += '<div class="dist-row"><span class="num">' + p + '位</span><span class="dist-bar"><span class="dist-fill' + cls + '" style="display:block;width:' + (maxCount ? Math.round(c / maxCount * 100) : 0) + '%"></span></span>'
+      + '<span class="r num">' + c + "回（" + fmtPct(c / races.length) + "）</span></div>";
+  }
+  html += '<section class="card"><h2>順位分布</h2>' + dist + "</section>";
+  var trend = trendSvg(races);
+  if(trend) html += '<section class="card"><h2>順位の推移</h2>' + trend + "</section>";
+  html += '<section class="card"><h2>内訳</h2>'
+    + breakdownHtml("コース別（ゴール）", groupBy(races, function(r){ return r.course; }), true)
+    + breakdownHtml("道中ルート別", groupBy(races.filter(function(r){ return r.courseType === "route"; }), function(r){ return courseLabel(r); }))
+    + breakdownHtml("形式別", groupBy(races, function(r){ return FORMAT_LABELS[r.format] || r.format; }))
+    + breakdownHtml("場所別", groupBy(races, function(r){ return r.venue; }))
+    + breakdownHtml("人数別", groupBy(races, function(r){ return r.playerCount + "p"; }))
+    + breakdownHtml("周回／道中別", groupBy(races, function(r){ return r.courseType === "route" ? "道中" : "周回"; }))
+    + breakdownHtml("キャラ別", groupBy(races, function(r){ return r.character; }))
+    + breakdownHtml("カスタム別", groupBy(races, function(r){ return r.custom; }))
+    + "</section>";
+  var sessGroups = state.sessions.map(function(sess){
+    var sr = sessionRaces(sess.id);
+    return {sess:sess, summary:summarize(sr)};
+  }).filter(function(g){ return g.summary.count > 0; })
+    .sort(function(a,b){ return b.sess.createdAt - a.sess.createdAt; });
+  if(sessGroups.length){
+    html += '<section class="card"><h2>セット別（全期間）</h2><table><thead><tr><th>セット</th><th class="r">レース</th><th class="r">合計pt</th><th class="r">平均順位</th></tr></thead><tbody>'
+      + sessGroups.map(function(g){
+          return "<tr><td>" + esc(g.sess.title || "無題のセット") + '<span class="race-meta" style="display:block">' + esc(fmtDate(g.sess.createdAt)) + '</span></td><td class="r num">'
+            + g.summary.count + " / " + g.sess.target + '</td><td class="r num">' + g.summary.totalPoints
+            + '</td><td class="r num">' + fmtAvg(g.summary.avgPlacement) + "位</td></tr>";
+        }).join("") + "</tbody></table></section>";
+  }
+  return html;
+}
+
+/* ===== 履歴タブ ===== */
+function historyHtml(){
+  var races = sortedRaces().filter(function(r){
+    return (ui.histType === "all" || r.courseType === ui.histType)
+      && (ui.histFormat === "all" || r.format === ui.histFormat)
+      && (ui.histVenue === "all" || r.venue === ui.histVenue);
+  });
+  var html = '<div class="filters">'
+    + '<select data-change="hist-type" aria-label="コース種別で絞り込み">'
+    + '<option value="all"' + (ui.histType === "all" ? " selected" : "") + '>周回／道中：すべて</option>'
+    + '<option value="lap"' + (ui.histType === "lap" ? " selected" : "") + ">周回のみ</option>"
+    + '<option value="route"' + (ui.histType === "route" ? " selected" : "") + ">道中のみ</option></select>"
+    + '<select data-change="hist-format" aria-label="形式で絞り込み"><option value="all">形式：すべて</option>'
+    + FORMATS.map(function(f){ return '<option value="' + esc(f) + '"' + (ui.histFormat === f ? " selected" : "") + ">" + esc(FORMAT_LABELS[f]) + "</option>"; }).join("") + "</select>"
+    + '<select data-change="hist-venue" aria-label="場所で絞り込み"><option value="all">場所：すべて</option>'
+    + VENUES.map(function(v){ return '<option value="' + esc(v) + '"' + (ui.histVenue === v ? " selected" : "") + ">" + esc(v) + "</option>"; }).join("") + "</select>"
+    + '<button type="button" class="btn" data-action="export-csv"' + (state.races.length ? "" : " disabled") + ">CSV書き出し</button>"
+    + "</div>";
+  if(!state.races.length){
+    html += '<section class="card"><div class="empty"><p class="e-t">まだ記録がありません</p><p>「記録」タブから最初のレースを入れてみましょう。</p></div></section>';
+  } else if(!races.length){
+    html += '<section class="card"><div class="empty"><p class="e-t">この条件の記録がありません</p><p>絞り込みを変えてみてください。</p></div></section>';
+  } else {
+    var lastDay = "";
+    html += '<section class="card">';
+    races.forEach(function(r){
+      var day = fmtDate(r.ts);
+      if(day !== lastDay){
+        html += '<h2 style="' + (lastDay ? "margin-top:18px" : "") + '">' + esc(day) + "</h2>";
+        lastDay = day;
+      }
+      html += raceRowHtml(r);
+    });
+    html += "</section>";
+    html += '<p class="hint">記録をタップすると編集・削除できます。</p>';
+  }
+  html += '<section class="card" style="margin-top:18px"><h2>データのバックアップ</h2>'
+    + '<p class="hint" style="margin-top:0">記録はこのブラウザの中に保存されます。機種変更やブラウザのデータ削除に備えて、ときどき書き出しておくのがおすすめです。</p>'
+    + '<div class="rowbtns">'
+    + '<button type="button" class="btn" data-action="export-json">JSONを書き出す</button>'
+    + '<button type="button" class="btn" data-action="import-json">JSONを読み込む</button>'
+    + '<input type="file" id="import-file" accept="application/json,.json" class="sr-only" aria-label="バックアップJSONファイル">'
+    + (state.races.length || state.sessions.length
+        ? '<button type="button" class="btn danger" data-action="clear-all">全データを削除</button>' : "")
+    + "</div></section>";
+  return html;
+}
+
+/* ===== セットタブ ===== */
+function sessionsHtml(){
+  var sess = currentSession();
+  var html = '<section class="card"><h2>新しいセットを開始</h2>'
+    + '<p class="hint" style="margin:0 0 14px">ラウンジの模擬みたいに、決まったレース数をひとまとめにして合計ポイントを集計します。開始後の記録は自動でこのセットに入ります。</p>'
+    + '<div class="grid2"><div class="field"><label class="flabel" for="sess-title">タイトル（任意）</label>'
+    + '<input type="text" id="sess-title" data-input="session-title" placeholder="例: 夜ラウンジ FFA" value="' + esc(ui.newSessionTitle) + '" autocomplete="off"></div>'
+    + '<div class="field"><label class="flabel" for="sess-target">レース数</label>'
+    + '<input type="number" id="sess-target" data-input="session-target" min="1" max="99" value="' + ui.newSessionTarget + '"></div></div>'
+    + '<div class="rowbtns"><button type="button" class="btn accent" data-action="start-session"' + (sess ? " disabled" : "") + ">セット開始</button>"
+    + (sess ? '<span class="hint" style="margin:0;align-self:center">進行中のセットを終了すると新しく開始できます。</span>' : "")
+    + "</div></section>";
+  var list = state.sessions.slice().sort(function(a,b){ return b.createdAt - a.createdAt; });
+  if(!list.length){
+    html += '<section class="card"><div class="empty"><p class="e-t">セットはまだありません</p><p>セットなしでも全レースは統計に入ります。</p></div></section>';
+    return html;
+  }
+  list.forEach(function(s){
+    var sr = sessionRaces(s.id);
+    var sum = summarize(sr);
+    var isCurrent = sess && sess.id === s.id;
+    var pct = Math.min(100, Math.round(sr.length / Math.max(1, s.target) * 100));
+    html += '<section class="card"><div class="session-head"><div>'
+      + '<span class="session-title">' + esc(s.title || "無題のセット") + "</span>"
+      + (isCurrent ? '<span class="tag">進行中</span>' : (s.endedAt ? '<span class="tag done">終了</span>' : ""))
+      + '<div class="race-meta">' + esc(fmtDate(s.createdAt)) + " ・ " + sr.length + " / " + s.target + "レース"
+      + (sr.length ? ' ・ 合計 <span class="num">' + sum.totalPoints + 'pt</span> ・ 平均 <span class="num">' + fmtAvg(sum.avgPlacement) + "位</span> ・ 1位 " + sr.filter(function(r){return r.placement===1;}).length + "回" : "")
+      + "</div>"
+      + (s.memo ? '<div class="race-meta">メモ: ' + esc(s.memo) + "</div>" : "")
+      + "</div></div>"
+      + '<div class="progress"><div style="width:' + pct + '%"></div></div>';
+    if(sr.length){
+      html += sr.map(function(r,i){ return raceRowHtml(r, i + 1); }).join("");
+    } else {
+      html += '<p class="hint">まだレースが記録されていません。</p>';
+    }
+    html += '<div class="rowbtns">'
+      + (isCurrent ? '<button type="button" class="btn dark" data-action="end-session">セット終了</button>' : "")
+      + (!isCurrent && !sess ? '<button type="button" class="btn" data-action="resume-session" data-id="' + esc(s.id) + '">このセットを再開</button>' : "")
+      + '<button type="button" class="btn" data-action="edit-session" data-id="' + esc(s.id) + '">編集</button>'
+      + '<button type="button" class="btn danger" data-action="delete-session" data-id="' + esc(s.id) + '">削除</button>'
+      + "</div></section>";
+  });
+  return html;
+}
+
+/* ===== 編集モーダル ===== */
+function toLocalInputValue(ts){
+  var d = new Date(ts);
+  function pad(n){ return String(n).padStart(2, "0"); }
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes());
+}
+function selectHtml(id, options, current){
+  return '<select id="' + id + '">' + options.map(function(o){
+    var v = typeof o === "string" ? o : o.value;
+    var l = typeof o === "string" ? o : o.label;
+    return '<option value="' + esc(v) + '"' + (String(current) === String(v) ? " selected" : "") + ">" + esc(l) + "</option>";
+  }).join("") + "</select>";
+}
+function raceModalHtml(r){
+  var courseOptions = usedValues(function(x){ return x.course; }, ALL_COURSES)
+    .map(function(c){ return '<option value="' + esc(c) + '">'; }).join("");
+  var charOptions = usedValues(function(x){ return x.character; }, CHARACTERS)
+    .map(function(c){ return '<option value="' + esc(c) + '">'; }).join("");
+  var customOptions = usedValues(function(x){ return x.custom; }, VEHICLES)
+    .map(function(c){ return '<option value="' + esc(c) + '">'; }).join("");
+  var sessOptions = [{value:"", label:"セットなし"}].concat(
+    state.sessions.slice().sort(function(a,b){ return b.createdAt - a.createdAt; })
+      .map(function(s){ return {value:s.id, label:(s.title || "無題のセット") + "（" + fmtDate(s.createdAt) + "）"}; }));
+  return '<div class="modal-back" data-action="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-label="記録を編集">'
+    + "<h2>記録を編集</h2>"
+    + '<div class="grid2">'
+    + '<div class="field"><label class="flabel" for="e-placement">順位</label>'
+    + '<input type="number" id="e-placement" min="1" max="24" value="' + r.placement + '"></div>'
+    + '<div class="field"><label class="flabel" for="e-players">人数</label>'
+    + selectHtml("e-players", [{value:24,label:"24p"},{value:12,label:"12p"}], r.playerCount) + "</div>"
+    + '<div class="field"><label class="flabel" for="e-venue">場所</label>' + selectHtml("e-venue", VENUES, r.venue) + "</div>"
+    + '<div class="field"><label class="flabel" for="e-format">形式</label>'
+    + selectHtml("e-format", FORMATS.map(function(f){ return {value:f,label:FORMAT_LABELS[f]}; }), r.format) + "</div>"
+    + '<div class="field"><label class="flabel" for="e-type">コース種別</label>'
+    + selectHtml("e-type", [{value:"lap",label:"周回コース"},{value:"route",label:"道中コース"}], r.courseType) + "</div>"
+    + '<div class="field"><label class="flabel" for="e-datetime">日時</label>'
+    + '<input type="datetime-local" id="e-datetime" value="' + toLocalInputValue(r.ts) + '"></div>'
+    + "</div>"
+    + '<div class="field" style="margin-top:14px"><label class="flabel" for="e-start">スタートコース（道中のとき）</label>'
+    + '<input type="text" id="e-start" list="dl-courses" value="' + esc(r.startCourse || "") + '" autocomplete="off"></div>'
+    + '<div class="field"><label class="flabel" for="e-course">コース（道中ではゴール）</label>'
+    + '<input type="text" id="e-course" list="dl-courses" value="' + esc(r.course) + '" autocomplete="off">'
+    + '<datalist id="dl-courses">' + courseOptions + "</datalist></div>"
+    + '<div class="grid2">'
+    + '<div class="field"><label class="flabel" for="e-character">キャラ</label>'
+    + '<input type="text" id="e-character" list="dl-e-characters" value="' + esc(r.character || "") + '" autocomplete="off">'
+    + '<datalist id="dl-e-characters">' + charOptions + "</datalist></div>"
+    + '<div class="field"><label class="flabel" for="e-custom">カスタム（マシン）</label>'
+    + '<input type="text" id="e-custom" list="dl-e-customs" value="' + esc(r.custom || "") + '" autocomplete="off">'
+    + '<datalist id="dl-e-customs">' + customOptions + "</datalist></div>"
+    + "</div>"
+    + '<div class="field" style="margin-top:14px"><label class="flabel" for="e-session">セット</label>'
+    + selectHtml("e-session", sessOptions, r.sessionId || "") + "</div>"
+    + '<div class="field"><label class="flabel" for="e-memo">メモ</label>'
+    + '<input type="text" id="e-memo" value="' + esc(r.memo || "") + '" autocomplete="off"></div>'
+    + '<div class="rowbtns" style="margin-top:18px">'
+    + '<button type="button" class="btn accent" data-action="save-race" data-id="' + esc(r.id) + '">保存する</button>'
+    + '<button type="button" class="btn" data-action="close-modal">キャンセル</button>'
+    + '<button type="button" class="btn danger" data-action="delete-race" data-id="' + esc(r.id) + '" style="margin-left:auto">この記録を削除</button>'
+    + "</div></div></div>";
+}
+function sessionModalHtml(s){
+  return '<div class="modal-back" data-action="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-label="セットを編集">'
+    + "<h2>セットを編集</h2>"
+    + '<div class="field"><label class="flabel" for="se-title">タイトル</label>'
+    + '<input type="text" id="se-title" value="' + esc(s.title || "") + '" autocomplete="off"></div>'
+    + '<div class="field"><label class="flabel" for="se-target">レース数</label>'
+    + '<input type="number" id="se-target" min="1" max="99" value="' + s.target + '"></div>'
+    + '<div class="field"><label class="flabel" for="se-memo">メモ（最終順位・MMR変動など）</label>'
+    + '<textarea id="se-memo" rows="3">' + esc(s.memo || "") + "</textarea></div>"
+    + '<div class="rowbtns" style="margin-top:18px">'
+    + '<button type="button" class="btn accent" data-action="save-session" data-id="' + esc(s.id) + '">保存する</button>'
+    + '<button type="button" class="btn" data-action="close-modal">キャンセル</button>'
+    + "</div></div></div>";
+}
+function confirmModalHtml(kind, message, confirmLabel){
+  return '<div class="modal-back" data-action="modal-back"><div class="modal" role="dialog" aria-modal="true">'
+    + "<h2>確認</h2><p style=\"font-weight:700;line-height:1.7;margin:0\">" + esc(message) + "</p>"
+    + '<div class="rowbtns" style="margin-top:18px">'
+    + '<button type="button" class="btn accent" data-action="confirm-yes" data-value="' + esc(kind) + '">' + esc(confirmLabel) + "</button>"
+    + '<button type="button" class="btn" data-action="close-modal">やめる</button>'
+    + "</div></div></div>";
+}
+var pendingConfirm = null;
+function openModal(html){ document.getElementById("modal-root").innerHTML = html; }
+function closeModal(){
+  document.getElementById("modal-root").innerHTML = "";
+  ui.editingId = null; ui.editingSessionId = null; pendingConfirm = null;
+}
+
+/* ===== 描画 ===== */
+function render(keepFocus){
+  var active = document.activeElement;
+  var focusKey = keepFocus && active && active.dataset ? (active.dataset.input || active.id) : null;
+  var selStart = null;
+  try{ selStart = active && typeof active.selectionStart === "number" ? active.selectionStart : null; }catch(e){}
+  var body = ui.tab === "record" ? recordHtml()
+    : ui.tab === "stats" ? statsHtml()
+    : ui.tab === "history" ? historyHtml()
+    : sessionsHtml();
+  document.getElementById("app").innerHTML = headerHtml() + body
+    + "<footer>記録はこのブラウザに保存されます。別の端末・ブラウザとは共有されません。</footer>";
+  if(focusKey){
+    var el = document.querySelector('[data-input="' + focusKey + '"]') || document.getElementById(focusKey);
+    if(el){
+      el.focus();
+      if(selStart != null){ try{ el.setSelectionRange(selStart, selStart); }catch(e){} }
+    }
+  }
+}
+
+/* ===== 書き出し・読み込み ===== */
+function download(filename, text, type){
+  var blob = new Blob([text], {type:type});
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  window.setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+}
+function exportCsv(){
+  var head = ["日時","順位","ポイント","人数","場所","形式","コース種別","スタートコース","コース","キャラ","カスタム","セット","メモ"];
+  function cell(v){ return '"' + String(v == null ? "" : v).replace(/"/g, '""') + '"'; }
+  var lines = [head.map(cell).join(",")];
+  state.races.slice().sort(function(a,b){ return a.ts - b.ts; }).forEach(function(r){
+    var sess = state.sessions.filter(function(s){ return s.id === r.sessionId; })[0];
+    lines.push([
+      new Date(r.ts).toLocaleString("ja-JP"), r.placement, racePoints(r), r.playerCount + "p",
+      r.venue, FORMAT_LABELS[r.format] || r.format, r.courseType === "route" ? "道中" : "周回",
+      r.startCourse || "", r.course, r.character || "", r.custom || "",
+      sess ? (sess.title || "無題のセット") : "", r.memo || ""
+    ].map(cell).join(","));
+  });
+  download("mkw-records.csv", "\uFEFF" + lines.join("\r\n"), "text/csv;charset=utf-8");
+  toast("CSVを書き出しました");
+}
+function exportJson(){
+  download("mkw-records-backup.json", JSON.stringify(state, null, 2), "application/json");
+  toast("JSONを書き出しました");
+}
+function importJsonFile(file){
+  var reader = new FileReader();
+  reader.onload = function(){
+    try{
+      var data = JSON.parse(String(reader.result));
+      if(!data || !Array.isArray(data.races)) throw new Error("bad format");
+      pendingConfirm = function(){
+        state = normalize(data);
+        save(); closeModal(); render();
+        toast("読み込みました（" + state.races.length + "レース）");
+      };
+      openModal(confirmModalHtml("import",
+        "今の記録（" + state.races.length + "レース）を、読み込んだデータ（" + data.races.length + "レース）で置き換えます。よろしいですか？",
+        "置き換える"));
+    }catch(e){
+      toast("読み込めませんでした。書き出したJSONファイルを選んでください");
+    }
+  };
+  reader.readAsText(file);
+}
+
+/* ===== 操作 ===== */
+function startSession(title, target){
+  var s = {
+    id: uid(),
+    title: (title || "").trim(),
+    target: Math.max(1, Math.min(99, parseInt(target, 10) || 12)),
+    createdAt: Date.now(),
+    endedAt: null,
+    memo: ""
+  };
+  state.sessions.push(s);
+  state.currentSessionId = s.id;
+  save();
+  return s;
+}
+function submitRace(){
+  var d = state.defaults;
+  if(ui.placement == null || !ui.course) return;
+  if(ui.courseType === "route" && !ui.startCourse) return;
+  var sess = currentSession();
+  var race = {
+    id: uid(), ts: Date.now(),
+    placement: ui.placement, playerCount: d.playerCount,
+    venue: d.venue, format: d.format,
+    courseType: ui.courseType, course: ui.course,
+    startCourse: ui.courseType === "route" ? ui.startCourse : "",
+    character: (d.character || "").trim(), custom: (d.custom || "").trim(),
+    memo: ui.memo.trim(),
+    sessionId: sess ? sess.id : null
+  };
+  state.races.push(race);
+  save();
+  var msg = courseLabel(race) + " " + race.placement + "位（" + racePoints(race) + "pt）を記録しました";
+  ui.placement = null;
+  ui.memo = "";
+  ui.courseQuery = "";
+  if(sess){
+    var n = sessionRaces(sess.id).length;
+    if(n >= sess.target){
+      sess.endedAt = Date.now();
+      state.currentSessionId = null;
+      save();
+      msg += "。セット完了！合計 " + summarize(sessionRaces(sess.id)).totalPoints + "pt";
+    } else {
+      msg += "（セット " + n + " / " + sess.target + "）";
+    }
+  }
+  render();
+  toast(msg);
+  window.scrollTo({top:0, behavior:"smooth"});
+}
+
+document.addEventListener("click", function(ev){
+  var el = ev.target.closest("[data-action]");
+  if(!el) return;
+  var action = el.dataset.action;
+  var value = el.dataset.value;
+  var id = el.dataset.id;
+  switch(action){
+    case "tab": ui.tab = value; render(); window.scrollTo(0,0); break;
+    case "cond-players":
+      state.defaults.playerCount = parseInt(value, 10);
+      if(ui.placement != null && ui.placement > state.defaults.playerCount) ui.placement = null;
+      save(); render(); break;
+    case "cond-venue": state.defaults.venue = value; save(); render(); break;
+    case "cond-format": state.defaults.format = value; save(); render(); break;
+    case "course-type":
+      ui.courseType = value;
+      ui.activeSlot = value === "route" && !ui.startCourse ? "start" : "course";
+      render(); break;
+    case "slot": ui.activeSlot = value; render(); break;
+    case "pick-course":
+      if(ui.courseType === "route" && ui.activeSlot === "start"){
+        ui.startCourse = value;
+        ui.activeSlot = "course";
+      } else {
+        ui.course = value;
+      }
+      render(); break;
+    case "placement": ui.placement = parseInt(value, 10); render(); break;
+    case "submit-race": submitRace(); break;
+    case "quick-start-session": {
+      var s = startSession("", 12);
+      render();
+      toast("セットを開始しました（" + s.target + "レース）");
+      break;
+    }
+    case "start-session": {
+      var ns = startSession(ui.newSessionTitle, ui.newSessionTarget);
+      ui.newSessionTitle = "";
+      ui.tab = "record";
+      render();
+      toast("セットを開始しました（" + ns.target + "レース）");
+      break;
+    }
+    case "end-session": {
+      var cur = currentSession();
+      if(cur){
+        cur.endedAt = Date.now();
+        state.currentSessionId = null;
+        save(); render();
+        toast("セットを終了しました（合計 " + summarize(sessionRaces(cur.id)).totalPoints + "pt）");
+      }
+      break;
+    }
+    case "resume-session": {
+      var rs = state.sessions.filter(function(s){ return s.id === id; })[0];
+      if(rs){ rs.endedAt = null; state.currentSessionId = rs.id; save(); render(); toast("セットを再開しました"); }
+      break;
+    }
+    case "edit-race": {
+      var r = state.races.filter(function(x){ return x.id === id; })[0];
+      if(r){ ui.editingId = id; openModal(raceModalHtml(r)); }
+      break;
+    }
+    case "save-race": {
+      var race = state.races.filter(function(x){ return x.id === id; })[0];
+      if(!race){ closeModal(); break; }
+      var placement = parseInt(document.getElementById("e-placement").value, 10);
+      var players = parseInt(document.getElementById("e-players").value, 10);
+      var course = document.getElementById("e-course").value.trim();
+      var type = document.getElementById("e-type").value;
+      var start = document.getElementById("e-start").value.trim();
+      if(!placement || placement < 1 || placement > players){ toast("順位は1〜" + players + "位で入力してください"); break; }
+      if(!course){ toast("コース名を入力してください"); break; }
+      if(type === "route" && !start){ toast("道中ではスタートコースも入力してください"); break; }
+      var dt = document.getElementById("e-datetime").value;
+      race.placement = placement;
+      race.playerCount = players;
+      race.venue = document.getElementById("e-venue").value;
+      race.format = document.getElementById("e-format").value;
+      race.courseType = type;
+      race.course = course;
+      race.startCourse = type === "route" ? start : "";
+      race.character = document.getElementById("e-character").value.trim();
+      race.custom = document.getElementById("e-custom").value.trim();
+      race.sessionId = document.getElementById("e-session").value || null;
+      race.memo = document.getElementById("e-memo").value.trim();
+      if(dt) race.ts = new Date(dt).getTime();
+      save(); closeModal(); render();
+      toast("保存しました");
+      break;
+    }
+    case "delete-race": {
+      var targetId = id;
+      pendingConfirm = function(){
+        state.races = state.races.filter(function(x){ return x.id !== targetId; });
+        save(); closeModal(); render();
+        toast("記録を削除しました");
+      };
+      openModal(confirmModalHtml("delete-race", "この記録を削除します。元に戻せません。", "削除する"));
+      break;
+    }
+    case "edit-session": {
+      var sess2 = state.sessions.filter(function(s){ return s.id === id; })[0];
+      if(sess2){ ui.editingSessionId = id; openModal(sessionModalHtml(sess2)); }
+      break;
+    }
+    case "save-session": {
+      var sess3 = state.sessions.filter(function(s){ return s.id === id; })[0];
+      if(sess3){
+        sess3.title = document.getElementById("se-title").value.trim();
+        sess3.target = Math.max(1, Math.min(99, parseInt(document.getElementById("se-target").value, 10) || 12));
+        sess3.memo = document.getElementById("se-memo").value.trim();
+        save();
+      }
+      closeModal(); render();
+      toast("保存しました");
+      break;
+    }
+    case "delete-session": {
+      var delId = id;
+      pendingConfirm = function(){
+        state.sessions = state.sessions.filter(function(s){ return s.id !== delId; });
+        state.races.forEach(function(r){ if(r.sessionId === delId) r.sessionId = null; });
+        if(state.currentSessionId === delId) state.currentSessionId = null;
+        save(); closeModal(); render();
+        toast("セットを削除しました（レース記録は残っています）");
+      };
+      openModal(confirmModalHtml("delete-session",
+        "このセットを削除します。中レースの記録は「セットなし」として残ります。", "削除する"));
+      break;
+    }
+    case "stats-period": ui.statsPeriod = value; render(); break;
+    case "export-csv": exportCsv(); break;
+    case "export-json": exportJson(); break;
+    case "import-json": document.getElementById("import-file").click(); break;
+    case "clear-all":
+      pendingConfirm = function(){
+        state = normalize(null);
+        ui.placement = null; ui.course = ""; ui.startCourse = ""; ui.memo = "";
+        save(); closeModal(); render();
+        toast("全データを削除しました");
+      };
+      openModal(confirmModalHtml("clear-all",
+        "全ての記録とセットを削除します。元に戻せません。先にJSONの書き出しをおすすめします。", "全部削除する"));
+      break;
+    case "confirm-yes":
+      if(pendingConfirm){ var fn = pendingConfirm; pendingConfirm = null; fn(); }
+      break;
+    case "close-modal": closeModal(); break;
+    case "modal-back":
+      if(ev.target === el) closeModal();
+      break;
+  }
+});
+
+document.addEventListener("input", function(ev){
+  var el = ev.target;
+  var key = el.dataset && el.dataset.input;
+  if(!key) return;
+  switch(key){
+    case "course-query": ui.courseQuery = el.value; render(true); break;
+    case "character": state.defaults.character = el.value; save(); break;
+    case "custom": state.defaults.custom = el.value; save(); break;
+    case "memo": ui.memo = el.value; break;
+    case "session-title": ui.newSessionTitle = el.value; break;
+    case "session-target": ui.newSessionTarget = el.value; break;
+  }
+});
+document.addEventListener("keydown", function(ev){
+  var el = ev.target;
+  if(el.dataset && el.dataset.input === "course-free" && ev.key === "Enter"){
+    ev.preventDefault();
+    var v = el.value.trim();
+    if(!v) return;
+    if(ui.courseType === "route" && ui.activeSlot === "start"){
+      ui.startCourse = v; ui.activeSlot = "course";
+    } else {
+      ui.course = v;
+    }
+    render();
+  }
+  if(ev.key === "Escape") closeModal();
+});
+document.addEventListener("change", function(ev){
+  var el = ev.target;
+  if(el.id === "import-file"){
+    if(el.files && el.files[0]) importJsonFile(el.files[0]);
+    el.value = "";
+    return;
+  }
+  var key = el.dataset && el.dataset.change;
+  if(!key) return;
+  switch(key){
+    case "stats-format": ui.statsFormat = el.value; break;
+    case "stats-venue": ui.statsVenue = el.value; break;
+    case "stats-players": ui.statsPlayers = el.value; break;
+    case "stats-type": ui.statsType = el.value; break;
+    case "hist-type": ui.histType = el.value; break;
+    case "hist-format": ui.histFormat = el.value; break;
+    case "hist-venue": ui.histVenue = el.value; break;
+    default: return;
+  }
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
