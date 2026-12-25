@@ -228,6 +228,7 @@ var ui = {
   startCourse: "",
   activeSlot: "course",
   courseQuery: "",
+  courseFree: "",
   placement: null,
   memo: "",
   statsPeriod: "all",
@@ -363,7 +364,9 @@ function courseChipHtml(c){
     : c === ui.course;
   return '<button type="button" class="course-chip' + (sel ? " sel" : "") + '" data-action="pick-course" data-value="' + esc(c) + '">' + esc(c) + "</button>";
 }
-function courseResultsHtml(){
+/* 検索で絞り込む一覧だけを別に描画する。入力欄そのものは作り直さないので、
+   日本語入力の変換途中で入力が壊れない。 */
+function courseListHtml(){
   var q = ui.courseQuery.trim();
   var recent = [];
   var seen = {};
@@ -398,10 +401,11 @@ function coursePickerHtml(){
     html += '<div class="slots"><div class="slot active" style="cursor:default"><span class="s-label">コース</span><span class="s-val">' + esc(ui.course) + "</span></div></div>";
   }
   html += '<div class="field" style="margin-top:12px"><label class="flabel" for="course-search">コースを検索</label>'
-    + '<input type="search" id="course-search" data-input="course-query" placeholder="例: レインボー" value="' + esc(ui.courseQuery) + '" autocomplete="off"></div>';
-  html += '<div id="course-results">' + courseResultsHtml() + "</div>";
+    + '<input type="search" id="course-search" data-input="course-query" placeholder="例: レインボー" value="' + esc(ui.courseQuery) + '" autocomplete="off" enterkeyhint="search"></div>';
+  html += '<div id="course-list">' + courseListHtml() + "</div>";
   html += '<div class="field" style="margin-top:16px"><label class="flabel" for="course-free">候補にないコース名を入力</label>'
-    + '<input type="text" id="course-free" data-input="course-free" placeholder="コース名を入力して Enter" autocomplete="off"></div>';
+    + '<div style="display:flex;gap:8px"><input type="text" id="course-free" data-input="course-free" placeholder="コース名を入力" value="' + esc(ui.courseFree) + '" autocomplete="off" enterkeyhint="done" style="flex:1;min-width:0">'
+    + '<button type="button" class="btn dark" data-action="apply-course-free" style="flex:0 0 auto">使う</button></div></div>';
   return html;
 }
 function recordHtml(){
@@ -884,6 +888,7 @@ function submitRace(){
   ui.placement = null;
   ui.memo = "";
   ui.courseQuery = "";
+  ui.courseFree = "";
   if(sess){
     var n = sessionRaces(sess.id).length;
     if(n >= sess.target){
@@ -927,6 +932,7 @@ document.addEventListener("click", function(ev){
         ui.course = value;
       }
       render(); break;
+    case "apply-course-free": applyCourseFree(); break;
     case "placement": ui.placement = parseInt(value, 10); render(); break;
     case "submit-race": submitRace(); break;
     case "quick-start-session": {
@@ -1039,6 +1045,7 @@ document.addEventListener("click", function(ev){
       pendingConfirm = function(){
         state = normalize(null);
         ui.placement = null; ui.course = ""; ui.startCourse = ""; ui.memo = "";
+        ui.courseQuery = ""; ui.courseFree = "";
         save(); closeModal(); render();
         toast("全データを削除しました");
       };
@@ -1055,18 +1062,44 @@ document.addEventListener("click", function(ev){
   }
 });
 
+function applyCourseFree(){
+  var v = (ui.courseFree || "").trim();
+  if(!v) return;
+  if(ui.courseType === "route" && ui.activeSlot === "start"){
+    ui.startCourse = v; ui.activeSlot = "course";
+  } else {
+    ui.course = v;
+  }
+  ui.courseFree = "";
+  render();
+}
+function updateCourseList(){
+  var el = document.getElementById("course-list");
+  if(el) el.innerHTML = courseListHtml();
+}
+/* 日本語入力の変換中は絞り込みを止め、確定してから一覧を更新する。
+   変換中に入力欄やその周りを作り直すと、変換が途中で切れてしまう。 */
+var composingCourseQuery = false;
+document.addEventListener("compositionstart", function(ev){
+  if(ev.target.dataset && ev.target.dataset.input === "course-query") composingCourseQuery = true;
+});
+document.addEventListener("compositionend", function(ev){
+  if(ev.target.dataset && ev.target.dataset.input === "course-query"){
+    composingCourseQuery = false;
+    ui.courseQuery = ev.target.value;
+    updateCourseList();
+  }
+});
 document.addEventListener("input", function(ev){
   var el = ev.target;
   var key = el.dataset && el.dataset.input;
   if(!key) return;
   switch(key){
-    case "course-query": {
+    case "course-query":
       ui.courseQuery = el.value;
-      /* 入力欄自体を描き直すと日本語変換（IME）が壊れるため、候補一覧だけ更新する */
-      var results = document.getElementById("course-results");
-      if(results) results.innerHTML = courseResultsHtml();
+      if(!composingCourseQuery && !ev.isComposing) updateCourseList();
       break;
-    }
+    case "course-free": ui.courseFree = el.value; break;
     case "character": state.defaults.character = el.value; save(); break;
     case "custom": state.defaults.custom = el.value; save(); break;
     case "memo": ui.memo = el.value; break;
@@ -1076,18 +1109,14 @@ document.addEventListener("input", function(ev){
 });
 document.addEventListener("keydown", function(ev){
   var el = ev.target;
-  if(el.dataset && el.dataset.input === "course-free" && ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229){
+  /* 変換確定の Enter（isComposing / keyCode 229）では確定しない */
+  if(el.dataset && el.dataset.input === "course-free" && ev.key === "Enter"
+      && !ev.isComposing && ev.keyCode !== 229){
     ev.preventDefault();
-    var v = el.value.trim();
-    if(!v) return;
-    if(ui.courseType === "route" && ui.activeSlot === "start"){
-      ui.startCourse = v; ui.activeSlot = "course";
-    } else {
-      ui.course = v;
-    }
-    render();
+    ui.courseFree = el.value;
+    applyCourseFree();
   }
-  if(ev.key === "Escape") closeModal();
+  if(ev.key === "Escape" && !ev.isComposing) closeModal();
 });
 document.addEventListener("change", function(ev){
   var el = ev.target;
