@@ -357,7 +357,13 @@ function headerHtml(){
 }
 
 /* ===== 記録タブ ===== */
-function coursePickerHtml(){
+function courseChipHtml(c){
+  var sel = ui.courseType === "route"
+    ? (c === ui.course || c === ui.startCourse)
+    : c === ui.course;
+  return '<button type="button" class="course-chip' + (sel ? " sel" : "") + '" data-action="pick-course" data-value="' + esc(c) + '">' + esc(c) + "</button>";
+}
+function courseResultsHtml(){
   var q = ui.courseQuery.trim();
   var recent = [];
   var seen = {};
@@ -366,12 +372,21 @@ function coursePickerHtml(){
       if(c && !seen[c] && recent.length < 8){ seen[c] = 1; recent.push(c); }
     });
   });
-  function chip(c){
-    var sel = ui.courseType === "route"
-      ? (c === ui.course || c === ui.startCourse)
-      : c === ui.course;
-    return '<button type="button" class="course-chip' + (sel ? " sel" : "") + '" data-action="pick-course" data-value="' + esc(c) + '">' + esc(c) + "</button>";
+  var html = "";
+  if(recent.length && !q){
+    html += '<div class="cup"><h3>最近走ったコース</h3><div class="chips">' + recent.map(courseChipHtml).join("") + "</div></div>";
   }
+  var any = false;
+  COURSE_GROUPS.forEach(function(g){
+    var list = g.courses.filter(function(c){ return !q || c.indexOf(q) !== -1; });
+    if(!list.length) return;
+    any = true;
+    html += '<div class="cup"><h3>' + esc(g.cup) + '</h3><div class="chips">' + list.map(courseChipHtml).join("") + "</div></div>";
+  });
+  if(!any) html += '<p class="hint">候補にありません。下の欄に直接入力できます。</p>';
+  return html;
+}
+function coursePickerHtml(){
   var html = "";
   if(ui.courseType === "route"){
     html += '<div class="slots">'
@@ -384,17 +399,7 @@ function coursePickerHtml(){
   }
   html += '<div class="field" style="margin-top:12px"><label class="flabel" for="course-search">コースを検索</label>'
     + '<input type="search" id="course-search" data-input="course-query" placeholder="例: レインボー" value="' + esc(ui.courseQuery) + '" autocomplete="off"></div>';
-  if(recent.length && !q){
-    html += '<div class="cup"><h3>最近走ったコース</h3><div class="chips">' + recent.map(chip).join("") + "</div></div>";
-  }
-  var any = false;
-  COURSE_GROUPS.forEach(function(g){
-    var list = g.courses.filter(function(c){ return !q || c.indexOf(q) !== -1; });
-    if(!list.length) return;
-    any = true;
-    html += '<div class="cup"><h3>' + esc(g.cup) + '</h3><div class="chips">' + list.map(chip).join("") + "</div></div>";
-  });
-  if(!any) html += '<p class="hint">候補にありません。下の欄に直接入力できます。</p>';
+  html += '<div id="course-results">' + courseResultsHtml() + "</div>";
   html += '<div class="field" style="margin-top:16px"><label class="flabel" for="course-free">候補にないコース名を入力</label>'
     + '<input type="text" id="course-free" data-input="course-free" placeholder="コース名を入力して Enter" autocomplete="off"></div>';
   return html;
@@ -1055,7 +1060,13 @@ document.addEventListener("input", function(ev){
   var key = el.dataset && el.dataset.input;
   if(!key) return;
   switch(key){
-    case "course-query": ui.courseQuery = el.value; render(true); break;
+    case "course-query": {
+      ui.courseQuery = el.value;
+      /* 入力欄自体を描き直すと日本語変換（IME）が壊れるため、候補一覧だけ更新する */
+      var results = document.getElementById("course-results");
+      if(results) results.innerHTML = courseResultsHtml();
+      break;
+    }
     case "character": state.defaults.character = el.value; save(); break;
     case "custom": state.defaults.custom = el.value; save(); break;
     case "memo": ui.memo = el.value; break;
@@ -1065,7 +1076,7 @@ document.addEventListener("input", function(ev){
 });
 document.addEventListener("keydown", function(ev){
   var el = ev.target;
-  if(el.dataset && el.dataset.input === "course-free" && ev.key === "Enter"){
+  if(el.dataset && el.dataset.input === "course-free" && ev.key === "Enter" && !ev.isComposing && ev.keyCode !== 229){
     ev.preventDefault();
     var v = el.value.trim();
     if(!v) return;
